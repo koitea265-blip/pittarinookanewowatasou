@@ -1,0 +1,2 @@
+# pittarinookanewowatasou
+ピッタリのお金をわたそう
