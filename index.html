@@ -891,6 +891,7 @@
         let currentProduct = null;
         let hintMode = true;
         let totalPlacedAmount = 0;
+        let isTouchMoved = false; // タップとドラッグの判定用フラグ
 
         // 音声効果音（シンセサイザー）
         let audioCtx = null;
@@ -1226,6 +1227,7 @@
             initAudio();
             const touch = e.touches[0];
             touchActiveElement = this;
+            isTouchMoved = false; // タップ判定用のフラグをリセット
             
             const rect = touchActiveElement.getBoundingClientRect();
             touchOffsetX = touch.clientX - rect.left;
@@ -1240,12 +1242,14 @@
             document.body.appendChild(ghostElement);
 
             touchActiveElement.classList.add('dragging');
-            e.preventDefault();
+            if (e.cancelable) e.preventDefault(); // デフォルトの動作（スクロール等）を防止
         }
 
         function handleTouchMove(e) {
             if (!ghostElement) return;
             const touch = e.touches[0];
+            isTouchMoved = true; // 指が動いたことを記録
+            
             ghostElement.style.top = touch.clientY + 'px';
             ghostElement.style.left = touch.clientX + 'px';
 
@@ -1257,7 +1261,7 @@
             } else {
                 paymentArea.classList.remove('drag-over');
             }
-            e.preventDefault();
+            if (e.cancelable) e.preventDefault();
         }
 
         function handleTouchEnd(e) {
@@ -1269,26 +1273,32 @@
             
             paymentArea.classList.remove('drag-over');
 
-            if (touch.clientX >= payRect.left && touch.clientX <= payRect.right &&
-                touch.clientY >= payRect.top && touch.clientY <= payRect.bottom) {
-                // 支払いエリアにドロップされたら、コインに対応する専用レーンへ移動
-                const val = touchActiveElement.getAttribute('data-value');
-                const targetContainer = document.getElementById('lane-coins-' + val);
-                
-                if (targetContainer && touchActiveElement.parentElement !== targetContainer) {
-                    touchActiveElement.classList.add('coin-placed');
-                    targetContainer.appendChild(touchActiveElement);
-                    playSound('coin');
-                }
+            if (!isTouchMoved) {
+                // 指が動かなかった場合（タップ）は、クリックと同じ動作をさせる
+                toggleCoinLocation(touchActiveElement);
             } else {
-                // 支払いエリアの外に放り投げられた場合、お財布に戻す
-                if (touchActiveElement.parentElement.classList.contains('lane-coins-container')) {
+                // ドラッグしてドロップした場合
+                if (touch.clientX >= payRect.left && touch.clientX <= payRect.right &&
+                    touch.clientY >= payRect.top && touch.clientY <= payRect.bottom) {
+                    // 支払いエリアにドロップされたら、コインに対応する専用レーンへ移動
                     const val = touchActiveElement.getAttribute('data-value');
-                    const originalStack = document.getElementById('stack-' + val);
-                    if (originalStack) {
-                        touchActiveElement.classList.remove('coin-placed');
-                        originalStack.appendChild(touchActiveElement);
+                    const targetContainer = document.getElementById('lane-coins-' + val);
+                    
+                    if (targetContainer && touchActiveElement.parentElement !== targetContainer) {
+                        touchActiveElement.classList.add('coin-placed');
+                        targetContainer.appendChild(touchActiveElement);
                         playSound('coin');
+                    }
+                } else {
+                    // 支払いエリアの外に放り投げられた場合、お財布に戻す
+                    if (touchActiveElement.parentElement.classList.contains('lane-coins-container')) {
+                        const val = touchActiveElement.getAttribute('data-value');
+                        const originalStack = document.getElementById('stack-' + val);
+                        if (originalStack) {
+                            touchActiveElement.classList.remove('coin-placed');
+                            originalStack.appendChild(touchActiveElement);
+                            playSound('coin');
+                        }
                     }
                 }
             }
@@ -1301,7 +1311,7 @@
             touchActiveElement = null;
             
             updateTotalDisplay();
-            e.preventDefault();
+            if (e.cancelable) e.preventDefault();
         }
 
         function setupDragAndDrop() {
