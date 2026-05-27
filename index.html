@@ -179,7 +179,7 @@
             gap: 6px;
         }
 
-        /* コイン専用の段（透明な整列領域、高さは親にフィット、余分なマージンをカット） */
+        /* コイン専用 of 段（透明な整列領域、高さは親にフィット、余分なマージンをカット） */
         .payment-lane {
             display: flex;
             align-items: center;
@@ -892,6 +892,8 @@
         let hintMode = true;
         let totalPlacedAmount = 0;
         let isTouchMoved = false; // タップとドラッグの判定用フラグ
+        let touchStartX = 0;
+        let touchStartY = 0;
 
         // 音声効果音（シンセサイザー）
         let audioCtx = null;
@@ -1227,6 +1229,10 @@
             initAudio();
             const touch = e.touches[0];
             touchActiveElement = this;
+            
+            // タップ開始位置を精密に記録
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
             isTouchMoved = false; // タップ判定用のフラグをリセット
             
             const rect = touchActiveElement.getBoundingClientRect();
@@ -1248,7 +1254,16 @@
         function handleTouchMove(e) {
             if (!ghostElement) return;
             const touch = e.touches[0];
-            isTouchMoved = true; // 指が動いたことを記録
+            
+            // タッチ開始位置からの移動距離（斜めピクセル）を計算
+            const dx = touch.clientX - touchStartX;
+            const dy = touch.clientY - touchStartY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            // わずかな手ブレ（10px未満のズレ）はタップ扱いのままにし、10pxを超えた場合のみ「ドラッグ移動」と判断する
+            if (distance > 10) {
+                isTouchMoved = true;
+            }
             
             ghostElement.style.top = touch.clientY + 'px';
             ghostElement.style.left = touch.clientX + 'px';
@@ -1273,11 +1288,16 @@
             
             paymentArea.classList.remove('drag-over');
 
-            if (!isTouchMoved) {
-                // 指が動かなかった場合（タップ）は、クリックと同じ動作をさせる
+            // 指を離した時点での最終的な移動距離を算出
+            const dx = touch.clientX - touchStartX;
+            const dy = touch.clientY - touchStartY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            // 10ピクセル未満のズレ、かつフラグが立っていない場合は「完全なタップ」として判定
+            if (distance < 10 && !isTouchMoved) {
                 toggleCoinLocation(touchActiveElement);
             } else {
-                // ドラッグしてドロップした場合
+                // ドラッグしてドロップした場合の処理
                 if (touch.clientX >= payRect.left && touch.clientX <= payRect.right &&
                     touch.clientY >= payRect.top && touch.clientY <= payRect.bottom) {
                     // 支払いエリアにドロップされたら、コインに対応する専用レーンへ移動
